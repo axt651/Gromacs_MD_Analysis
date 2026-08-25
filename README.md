@@ -16,6 +16,9 @@ No simulation data are included. Verify atom names, residue numbering, units, pe
 | [`calculate_rmsf_bootstrap.py`](scripts/calculate_rmsf_bootstrap.py) | Calculates RMSF with bootstrap standard deviations and percentile confidence intervals. |
 | [`calculate_distance.py`](scripts/calculate_distance.py) | Calculates center-of-geometry, center-of-mass, or minimum-atom distances between two selections. |
 | [`calculate_dihedral.py`](scripts/calculate_dihedral.py) | Calculates a signed dihedral angle from four single-atom selections. |
+| [`calculate_contact_frequency.py`](scripts/calculate_contact_frequency.py) | Calculates residue contact frequencies with optional moving-block bootstrap uncertainty. |
+| [`analyze_pocket_water.py`](scripts/analyze_pocket_water.py) | Calculates pocket-water occupancy, residence events, and optional bridging-water counts. |
+| [`run_povme.py`](scripts/run_povme.py) | Prepares a multi-model PDB and configuration, then optionally runs POVME3 pocket-volume analysis. |
 
 ## Requirements
 
@@ -166,6 +169,56 @@ python scripts/calculate_dihedral.py topol.tpr production.xtc \
 ```
 
 The output angle is reported in degrees from −180° to 180°.
+
+## Contact frequency
+
+Calculate how often each protein residue is within 4.5 Å of a ligand selection:
+
+```bash
+python scripts/calculate_contact_frequency.py topol.tpr production.xtc \
+  --selection-a "resname LIG and not name H*" \
+  --selection-b "protein and not name H*" \
+  --cutoff 4.5 \
+  --minimum-frequency 0.05 \
+  --output ligand_contacts.csv
+```
+
+Each residue is counted at most once per frame. Add `--pbc` for periodic distances when valid unit-cell dimensions are present. Optional moving-block bootstrap uncertainty can be calculated with, for example, `--bootstrap-replicates 1000 --block-size 50 --confidence 95 --seed 2026`.
+
+## Pocket-water analysis
+
+Calculate the number of water molecules near a ligand and their residence events:
+
+```bash
+python scripts/analyze_pocket_water.py topol.tpr production.xtc \
+  --pocket-selection "resname LIG" \
+  --water-selection "resname SOL and name OW" \
+  --cutoff 5.0 \
+  --intermittent-tolerance 2 \
+  --pbc \
+  --occupancy-output pocket_water_occupancy.csv \
+  --residence-output pocket_water_residence.csv
+```
+
+The tolerance is the number of analyzed frames for which a water may leave the pocket without ending an intermittent residence event. Use `--bridge-selection "protein and not name H*" --bridge-cutoff 3.5` to add the count of waters simultaneously close to the pocket and the second selection. This is a distance-based bridging-water count, not a hydrogen-bond geometry calculation.
+
+## POVME pocket volume
+
+This wrapper writes the selected frames as a multi-model PDB and creates a POVME3 configuration file:
+
+```bash
+python scripts/run_povme.py topol.tpr production.xtc \
+  --ligand-resname LIG \
+  --selection "protein or resname LIG" \
+  --reference reference.pdb \
+  --align-selection "protein and backbone" \
+  --step 10 \
+  --grid-spacing 1.0 \
+  --distance-cutoff 1.09 \
+  --output-dir povme_output
+```
+
+Alignment is optional; when `--align-selection` is supplied, the topology is the default reference unless `--reference` is also given. POVME3 must be installed separately and its `POVME3.py` command must be available on `PATH`. Use `--povme-command` for another executable name or `--config-only` to prepare the inputs without running POVME3. Review the generated `povme.ini`, pocket definition, grid spacing, and distance cutoff for the system being studied.
 
 ## Frame selection
 
