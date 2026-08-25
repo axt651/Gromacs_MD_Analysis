@@ -10,6 +10,8 @@ No simulation data are included. Verify atom names, residue numbering, units, pe
 | --- | --- |
 | [`convert_all_xtc_to_dcd.py`](scripts/convert_all_xtc_to_dcd.py) | Finds XTC trajectories and converts them to DCD, optionally writing only an atom selection. |
 | [`calculate_rmsd.py`](scripts/calculate_rmsd.py) | Aligns each frame to a reference and calculates RMSD for a selected group. |
+| [`calculate_pairwise_rmsd.py`](scripts/calculate_pairwise_rmsd.py) | Calculates a fitted pairwise RMSD matrix among frames from one trajectory set. |
+| [`calculate_cross_system_rmsd.py`](scripts/calculate_cross_system_rmsd.py) | Calculates a fitted pairwise RMSD matrix between frames from two trajectory sets. |
 | [`calculate_rmsf.py`](scripts/calculate_rmsf.py) | Calculates standard per-atom RMSF without resampling and without loading all frames into memory. |
 | [`calculate_rmsf_bootstrap.py`](scripts/calculate_rmsf_bootstrap.py) | Calculates RMSF with bootstrap standard deviations and percentile confidence intervals. |
 | [`calculate_distance.py`](scripts/calculate_distance.py) | Calculates center-of-geometry, center-of-mass, or minimum-atom distances between two selections. |
@@ -67,6 +69,40 @@ python scripts/calculate_rmsd.py topol.tpr production.xtc \
 ```
 
 The output contains frame number, time, and RMSD in Å. Time is written in ns by default; use `--time-unit ps` when required.
+
+## Pairwise RMSD within one trajectory set
+
+This calculation fits every selected frame pair before measuring RMSD and writes a symmetric frame-by-frame matrix in Å:
+
+```bash
+python scripts/calculate_pairwise_rmsd.py topol.tpr production.xtc \
+  --selection "protein and name CA" \
+  --step 10 \
+  --output pairwise_rmsd.csv
+```
+
+Multiple trajectories can be supplied after the topology and are treated as one continuous set of frames.
+
+## Pairwise RMSD between two trajectory sets
+
+Use the cross-system script to fit every selected frame from system B to every selected frame from system A:
+
+```bash
+python scripts/calculate_cross_system_rmsd.py \
+  --topology-a system_a.tpr \
+  --trajectories-a system_a.xtc \
+  --topology-b system_b.tpr \
+  --trajectories-b system_b.xtc \
+  --selection-a "protein and name CA" \
+  --selection-b "protein and name CA" \
+  --step-a 10 \
+  --step-b 10 \
+  --output cross_system_rmsd.csv
+```
+
+The two selections must contain corresponding atoms in the same order. Matching atom counts alone do not guarantee correct correspondence, especially when the systems have mutations, missing residues, or different numbering.
+
+Pairwise calculations scale with the product of the selected frame counts. Use `--step` or `--step-a` and `--step-b` to reduce the matrix size for long trajectories. The scripts load the selected coordinates into memory and do not alter the input trajectories.
 
 ## RMSF without bootstrap
 
