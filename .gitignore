@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+
+# Molecular-dynamics data and generated analysis files
+*.xtc
+*.trr
+*.dcd
+*.tpr
+*.gro
+*.edr
+*.cpt
+*.csv
+*.png
+*.pdf

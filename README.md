@@ -1,0 +1,117 @@
+# GROMACS MD Analysis
+
+This repository contains small command-line tools for common molecular-dynamics trajectory analyses. The scripts accept standard topology and trajectory files plus [MDAnalysis selection expressions](https://userguide.mdanalysis.org/stable/selections.html), so they can be used without editing source code or reproducing a particular directory layout.
+
+No simulation data are included. Verify atom names, residue numbering, units, periodic-boundary treatment, and alignment selections for each system before interpreting the results.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| [`convert_all_xtc_to_dcd.py`](scripts/convert_all_xtc_to_dcd.py) | Finds XTC trajectories and converts them to DCD, optionally writing only an atom selection. |
+| [`calculate_rmsd.py`](scripts/calculate_rmsd.py) | Aligns each frame to a reference and calculates RMSD for a selected group. |
+| [`calculate_rmsf.py`](scripts/calculate_rmsf.py) | Aligns the trajectory and calculates per-atom RMSF with a streaming algorithm. |
+| [`calculate_distance.py`](scripts/calculate_distance.py) | Calculates center-of-geometry, center-of-mass, or minimum-atom distances between two selections. |
+| [`calculate_dihedral.py`](scripts/calculate_dihedral.py) | Calculates a signed dihedral angle from four single-atom selections. |
+
+## Requirements
+
+- Python 3.9 or newer
+- MDAnalysis 2.5 or newer
+- NumPy 1.23 or newer
+
+Install the dependencies in a virtual environment:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+MDAnalysis reads GROMACS XTC, TRR, TPR, and GRO files as well as DCD and PDB files. A trajectory and its topology must describe the same atoms in the same order.
+
+## Convert XTC trajectories to DCD
+
+Convert a single trajectory using a common topology:
+
+```bash
+python scripts/convert_all_xtc_to_dcd.py production.xtc \
+  --topology topol.tpr \
+  --output-dir dcd
+```
+
+Convert every XTC below a directory, retain only protein and ligand atoms, and write every tenth frame:
+
+```bash
+python scripts/convert_all_xtc_to_dcd.py simulations/ \
+  --recursive \
+  --topology-name topol.tpr \
+  --selection "protein or resname LIG" \
+  --stride 10 \
+  --output-dir dcd
+```
+
+Without `--topology`, the script searches beside each XTC for a matching-basename TPR, the filename supplied through `--topology-name`, `topol.tpr`, or `confout.gro`. Each DCD is accompanied by a PDB containing the same selected atoms. Existing DCD files are skipped unless `--overwrite` is used.
+
+## RMSD
+
+The RMSD selection and alignment selection can be different. For example, align on the protein backbone and calculate ligand heavy-atom RMSD:
+
+```bash
+python scripts/calculate_rmsd.py topol.tpr production.xtc \
+  --reference reference.pdb \
+  --align-selection "protein and backbone" \
+  --selection "resname LIG and not name H*" \
+  --output ligand_rmsd.csv
+```
+
+The output contains frame number, time, and RMSD in Å. Time is written in ns by default; use `--time-unit ps` when required.
+
+## RMSF
+
+Calculate C-alpha RMSF after backbone alignment:
+
+```bash
+python scripts/calculate_rmsf.py topol.tpr production.xtc \
+  --reference reference.pdb \
+  --align-selection "protein and backbone" \
+  --selection "protein and name CA" \
+  --output protein_rmsf.csv
+```
+
+The output contains atom identity and RMSF in Å. Multiple trajectory files can be supplied after the topology.
+
+## Distance
+
+Calculate the center-of-geometry distance between two residues:
+
+```bash
+python scripts/calculate_distance.py topol.tpr production.xtc \
+  --selection-a "protein and resid 100" \
+  --selection-b "resname LIG" \
+  --method cog \
+  --pbc \
+  --output residue_ligand_distance.csv
+```
+
+Available methods are `cog`, `com`, and `minimum`. Center-of-mass calculations require masses in the topology. Use `--pbc` only when the unit-cell dimensions are valid and the selections have been made whole as needed.
+
+## Dihedral
+
+Each expression supplied to `--atoms` must select exactly one atom:
+
+```bash
+python scripts/calculate_dihedral.py topol.tpr production.xtc \
+  --atoms \
+    "protein and resid 100 and name N" \
+    "protein and resid 100 and name CA" \
+    "protein and resid 100 and name CB" \
+    "protein and resid 100 and name CG" \
+  --output chi1.csv
+```
+
+The output angle is reported in degrees from −180° to 180°.
+
+## Frame selection
+
+The calculation scripts accept `--start`, `--stop`, and `--step` as zero-based frame indices. For example, `--start 100 --stop 1000 --step 5` analyzes every fifth frame from frame 100 through frame 995.
