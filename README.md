@@ -10,7 +10,8 @@ No simulation data are included. Verify atom names, residue numbering, units, pe
 | --- | --- |
 | [`convert_all_xtc_to_dcd.py`](scripts/convert_all_xtc_to_dcd.py) | Finds XTC trajectories and converts them to DCD, optionally writing only an atom selection. |
 | [`calculate_rmsd.py`](scripts/calculate_rmsd.py) | Aligns each frame to a reference and calculates RMSD for a selected group. |
-| [`calculate_rmsf.py`](scripts/calculate_rmsf.py) | Aligns the trajectory and calculates per-atom RMSF with a streaming algorithm. |
+| [`calculate_rmsf.py`](scripts/calculate_rmsf.py) | Calculates standard per-atom RMSF without resampling and without loading all frames into memory. |
+| [`calculate_rmsf_bootstrap.py`](scripts/calculate_rmsf_bootstrap.py) | Calculates RMSF with bootstrap standard deviations and percentile confidence intervals. |
 | [`calculate_distance.py`](scripts/calculate_distance.py) | Calculates center-of-geometry, center-of-mass, or minimum-atom distances between two selections. |
 | [`calculate_dihedral.py`](scripts/calculate_dihedral.py) | Calculates a signed dihedral angle from four single-atom selections. |
 
@@ -67,7 +68,7 @@ python scripts/calculate_rmsd.py topol.tpr production.xtc \
 
 The output contains frame number, time, and RMSD in Å. Time is written in ns by default; use `--time-unit ps` when required.
 
-## RMSF
+## RMSF without bootstrap
 
 Calculate C-alpha RMSF after backbone alignment:
 
@@ -80,6 +81,24 @@ python scripts/calculate_rmsf.py topol.tpr production.xtc \
 ```
 
 The output contains atom identity and RMSF in Å. Multiple trajectory files can be supplied after the topology.
+
+## RMSF with bootstrap uncertainty
+
+The bootstrap version stores the aligned coordinates in memory and resamples the selected frames. It reports the original RMSF, bootstrap mean, bootstrap standard deviation, and percentile confidence limits for each atom:
+
+```bash
+python scripts/calculate_rmsf_bootstrap.py topol.tpr production.xtc \
+  --reference reference.pdb \
+  --align-selection "protein and backbone" \
+  --selection "protein and name CA" \
+  --replicates 1000 \
+  --block-size 50 \
+  --confidence 95 \
+  --seed 2026 \
+  --output protein_rmsf_bootstrap.csv
+```
+
+`--block-size 1` performs ordinary frame bootstrap sampling. Molecular-dynamics frames are correlated, so a moving-block bootstrap is usually more appropriate. Set the block size in frames using an estimate of the correlation time and the trajectory output interval. Bootstrap intervals describe uncertainty from resampling frames; independent simulation repeats should still be analyzed separately.
 
 ## Distance
 
