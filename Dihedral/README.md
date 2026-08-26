@@ -1,40 +1,37 @@
 # Dihedral analysis
 
-- [`calculate_dihedral.py`](calculate_dihedral.py) calculates a signed angle from four single-atom selections.
-- Angles are written from −180° to 180° for every selected frame.
-- [`plot_dihedral.py`](plot_dihedral.py) plots one or more angle time series and can unwrap periodic angle jumps.
+- [`compute_dihedral.py`](compute_dihedral.py) discovers `prod*` replicas and calculates residue chi1 and chi2 angles with VMD.
+- [`plot_dihedral.py`](plot_dihedral.py) filters replicas and creates circular KDE, system, and publication-panel figures.
+- The original pickle-based workflow is retained with three dummy systems.
 
 ## Dependencies
 
-- Python 3.9 or newer
-- MDAnalysis 2.5 or newer
-- NumPy 1.23 or newer
-- Matplotlib 3.7 or newer for plotting
+- Python 3.9+
+- NumPy, Matplotlib, and SciPy
+- VMD Python bindings providing `molecule`, `atomsel`, and `measure`
 
-Install dependencies from the repository root with `python -m pip install -r requirements.txt`.
+Install the standard packages with `python -m pip install -r requirements.txt`. Install VMD separately.
 
-## Calculate a dihedral
+## Configure and run
 
-Each expression supplied to `--atoms` must select exactly one atom:
-
-```bash
-python Dihedral/calculate_dihedral.py topol.tpr production.xtc \
-  --atoms \
-    "protein and resid 100 and name N" \
-    "protein and resid 100 and name CA" \
-    "protein and resid 100 and name CB" \
-    "protein and resid 100 and name CG" \
-  --output dihedral.csv
+```text
+/path/to/simulations/system_1/MD/production/prod/
+├── system_1*.dcd
+└── analysis/protein_lig/pdb/xyz_with_chains.pdb
 ```
 
-Use `--start`, `--stop`, and `--step` for frame selection and `--time-unit ps` when picoseconds are preferred.
-
-## Plot the angle
+In `compute_dihedral.py`, set `base_dir`, `results_base_dir`, `target_resid`, `target_chain`, and `system_definitions`.
 
 ```bash
-python Dihedral/plot_dihedral.py dihedral.csv \
-  --title "Side-chain dihedral" \
-  --output dihedral.png
+python Dihedral/compute_dihedral.py
 ```
 
-Add `--unwrap` to display a continuous angular trace instead of restricting the y-axis to −180° through 180°. Multiple CSV files and matching `--labels` can be supplied for comparison.
+The script writes per-replica chi-angle pickle files below `/path/to/analysis/dihedral/<residue>/`.
+
+Use the same residue and paths in `plot_dihedral.py`; edit `TRAJECTORY_FILTER`, panels, colors, and line styles if needed.
+
+```bash
+python Dihedral/plot_dihedral.py
+```
+
+Figures are written to the residue's `figures/` and `figures/Manuscript/` directories.
