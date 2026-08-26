@@ -1,44 +1,45 @@
 # POVME pocket-volume analysis
 
-- [`run_povme.py`](run_povme.py) converts selected trajectory frames to a multi-model PDB and writes a POVME3 configuration.
-- It can align frames before export and either stop after preparing inputs or run POVME3 directly.
-- [`plot_povme.py`](plot_povme.py) plots volume or surface-area values from POVME output files.
+- [`calc_binding_site_volume.py`](calc_binding_site_volume.py) discovers per-frame PDB files, builds multi-model trajectories and POVME3 configurations, and runs POVME3.
+- [`plot_povme_volumes.py`](plot_povme_volumes.py) reads per-replica volume tables and creates system-average bars with replica standard deviations.
+- The original workflow is retained with three dummy systems and Python 3 syntax.
 
 ## Dependencies
 
-- Python 3.9 or newer
-- MDAnalysis 2.5 or newer
-- Matplotlib 3.7 or newer for plotting
-- POVME3 installed separately for the volume calculation
+- Python 3.9+
+- NumPy and Matplotlib
+- POVME3 with `POVME3.py` available on `PATH`
 
-Install the Python dependencies from the repository root with `python -m pip install -r requirements.txt`. The `POVME3.py` command must be available on `PATH`, or its executable path must be supplied with `--povme-command`.
+Install public Python packages with `python -m pip install -r requirements.txt`; install POVME3 separately.
 
-## Prepare and run POVME3
+## Input layout
 
-```bash
-python POVME/run_povme.py topol.tpr production.xtc \
-  --ligand-resname LIG \
-  --selection "protein or resname LIG" \
-  --reference reference.pdb \
-  --align-selection "protein and backbone" \
-  --step 10 \
-  --grid-spacing 1.0 \
-  --distance-cutoff 1.09 \
-  --output-dir povme_output
+```text
+/path/to/simulations/system_1/MD/production/prod/
+└── analysis/protein_lig/pdb/
+    ├── frame_e0_30.pdb
+    └── frame_e30_60.pdb
 ```
 
-Alignment is optional. When `--align-selection` is present, the topology is used as the reference unless `--reference` is supplied.
+Edit `SYSTEM_CONFIG` for the folder, MD path, and ligand residue name.
 
-Use `--config-only` to create `povme_input.pdb` and `povme.ini` without running POVME3. Review the pocket definition, grid spacing, and distance cutoff before beginning a full calculation.
-
-## Plot POVME results
-
-Plot the volume column from a native pipe-delimited POVME output file:
+## Calculate
 
 ```bash
-python POVME/plot_povme.py povme_output/povme_output.txt \
-  --metric volume \
-  --output povme_volume.png
+python POVME/calc_binding_site_volume.py \
+  -calc_system system_1 system_2 system_3 \
+  -sim_dir /path/to/simulations -output_dir /path/to/analysis/povme \
+  -grid_spacing 1.0 -distance_cutoff 1.09
 ```
 
-Use `--metric surface-area` for the surface-area column. Multiple output files and matching `--labels` can be supplied for comparison.
+Use `-calc_system all` to process all three examples. Each replica receives a combined trajectory PDB, POVME configuration, logs, and volume output under its own directory.
+
+## Plot
+
+Set `povme_dir`, `SELECTIVE_SYSTEMS`, `FRAME_SELECTION`, and colors in `plot_povme_volumes.py`, then run:
+
+```bash
+python POVME/plot_povme_volumes.py
+```
+
+The plot is saved below `/path/to/analysis/povme/VOLUME_PLOTS/combined/`.
