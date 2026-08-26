@@ -1,35 +1,30 @@
 # XTC-to-DCD conversion
 
-- [`convert_all_xtc_to_dcd.py`](convert_all_xtc_to_dcd.py) converts one or more GROMACS XTC trajectories to DCD.
-- It can search recursively, select atoms, skip frames, and locate a topology beside each trajectory.
-- A matching PDB is written whenever an atom subset is exported.
+- [`convert_all_xtc_to_dcd.py`](convert_all_xtc_to_dcd.py) discovers `prod*` replicas and validates every no-jump XTC before conversion.
+- It combines trajectory segments, keeps protein and configured ligands, and writes a matching PDB.
+- Edit only the `USER SETTINGS` block; the three included systems are examples.
 
 ## Dependencies
 
-- Python 3.9 or newer
-- MDAnalysis 2.5 or newer
+- Python 3.9+
+- MDAnalysis 2.5+
+- tqdm 4.65+
 
-Install dependencies from the repository root with `python -m pip install -r requirements.txt`.
+Install with `python -m pip install -r requirements.txt` from the repository root.
 
-## Convert one trajectory
+## Input layout
 
-```bash
-python DCD_conversion/convert_all_xtc_to_dcd.py production.xtc \
-  --topology topol.tpr \
-  --output-dir dcd
+```text
+/path/to/simulations/system_1/MD/production/prod/
+└── analysis/full_system/
+    ├── *_nojump.xtc
+    └── pdb/*_with_chains.pdb
 ```
 
-## Convert trajectories below a directory
+Set `base_dir`, `SYSTEM_PATTERNS`, `output_base_dir`, and `COMMON_LIGANDS` near the top of the script, then run:
 
 ```bash
-python DCD_conversion/convert_all_xtc_to_dcd.py simulations/ \
-  --recursive \
-  --topology-name topol.tpr \
-  --selection "protein or resname LIG" \
-  --stride 10 \
-  --output-dir dcd
+python DCD_conversion/convert_all_xtc_to_dcd.py
 ```
 
-Without `--topology`, the script looks beside each XTC for a matching-basename TPR, the name supplied by `--topology-name`, `topol.tpr`, or `confout.gro`. Existing outputs are skipped unless `--overwrite` is used.
-
-Trajectory conversion does not produce a numerical analysis table, so this folder does not include a plotting script.
+Converted DCD and PDB files are written below `/path/to/analysis/dcd`. Existing valid outputs are checked before conversion.
