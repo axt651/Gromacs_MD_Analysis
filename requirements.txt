@@ -1,3 +1,8 @@
 MDAnalysis>=2.5
 numpy>=1.23
 matplotlib>=3.7
+scipy>=1.10
+seaborn>=0.12
+pandas>=1.5
+natsort>=8.4
+tqdm>=4.65

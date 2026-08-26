@@ -1,6 +1,6 @@
 # GROMACS MD Analysis
 
-This repository contains reusable command-line tools for common molecular-dynamics trajectory analyses. Every analysis has its own folder with focused instructions, and each numerical analysis includes calculation and general plotting scripts.
+This repository contains reusable GROMACS trajectory-analysis workflows. The original calculation, replica discovery, bootstrap, and plotting structure is retained; private locations and system names are replaced with dummy paths and `system_1` through `system_3`.
 
 ## Analysis folders
 
@@ -25,6 +25,6 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-POVME3 is an external program and must be installed separately when running the POVME analysis.
+VMD, POVME3, and the project helper modules identified in the folder guides must be installed separately when required.
 
 No simulation data or machine-specific paths are included. Verify atom selections, residue numbering, units, periodic-boundary treatment, and trajectory preprocessing for each system before interpreting results.
