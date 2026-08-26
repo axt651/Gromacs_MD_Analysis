@@ -1,51 +1,44 @@
 # Contact-frequency analysis
 
-- [`calculate_contact_frequency.py`](calculate_contact_frequency.py) measures how often residues in one selection contact atoms in another selection.
-- Each residue is counted at most once per frame, regardless of the number of atom contacts.
-- Optional moving-block bootstrap calculations provide uncertainty and confidence intervals.
-- [`plot_contact_frequency.py`](plot_contact_frequency.py) creates a general residue-frequency bar plot.
+- [`bootstrap_contact_frequency.py`](bootstrap_contact_frequency.py) discovers replicas, pools trajectories, bootstraps frames, and runs the original ligand-contact workflow.
+- [`plot_contact_frequency.py`](plot_contact_frequency.py) calculates frequency cutoffs, pairwise differences, CSV tables, and heatmaps.
+- [`get_contact_freq.py`](get_contact_freq.py) calculates residue frequencies; [`plot_heatmap_1d.py`](plot_heatmap_1d.py) provides the one-dimensional heatmap.
+- Three dummy systems replace private system names and paths.
 
 ## Dependencies
 
-- Python 3.9 or newer
-- MDAnalysis 2.5 or newer
-- NumPy 1.23 or newer
-- Matplotlib 3.7 or newer for plotting
+- Python 3.9+
+- MDAnalysis, NumPy, pandas, Matplotlib, tqdm, and natsort
+- `anal_rawdata.gen_random_picks` in `/path/to/helper/modules`
+- The original contact extractor, shown as `/path/to/get_ligand_contact_AT.py`
+- `common_gpcr` for receptor-number conversion used by the plotting script
 
-Install dependencies from the repository root with `python -m pip install -r requirements.txt`.
+Install public packages with `python -m pip install -r requirements.txt`, then change the helper paths to local copies.
 
-## Calculate contact frequencies
+## Input layout
 
-```bash
-python Contact_frequency/calculate_contact_frequency.py topol.tpr production.xtc \
-  --selection-a "resname LIG and not name H*" \
-  --selection-b "protein and not name H*" \
-  --cutoff 4.5 \
-  --minimum-frequency 0.05 \
-  --output contact_frequency.csv
+```text
+/path/to/simulations/system_1/MD/production/prod/
+├── mda_protein.pdb
+└── *.dcd
 ```
 
-Add `--pbc` to use periodic distances. To calculate moving-block bootstrap uncertainty:
+## Calculate
+
+Set `base_dir`, `output_dir`, bootstrap parameters, ligand residue names, helper paths, `ligand_system_groups`, and `md_folder_map` in `bootstrap_contact_frequency.py`.
 
 ```bash
-python Contact_frequency/calculate_contact_frequency.py topol.tpr production.xtc \
-  --selection-a "resname LIG and not name H*" \
-  --selection-b "protein and not name H*" \
-  --bootstrap-replicates 1000 \
-  --block-size 50 \
-  --confidence 95 \
-  --output contact_frequency_bootstrap.csv
+python Contact_frequency/bootstrap_contact_frequency.py
 ```
 
-Choose the block size in frames using the trajectory output interval and an estimate of the correlation time.
+It writes ligand-contact pickle files, backbone and side-chain variants, bootstrap summaries, and logs below `/path/to/analysis/contact_frequency/bootstrap-example/`.
 
-## Plot contact frequencies
+## Plot and compare
+
+In `plot_contact_frequency.py`, use the same `run_name` and `bootstrap_dir`, update the receptor identifier if BW conversion is required, and edit `systems`, `pairwise_comparisons`, and `cutoff_values`.
 
 ```bash
-python Contact_frequency/plot_contact_frequency.py contact_frequency.csv \
-  --minimum-frequency 0.1 \
-  --top 30 \
-  --output contact_frequency.png
+python Contact_frequency/plot_contact_frequency.py
 ```
 
-`--top` retains the highest-frequency residues after applying `--minimum-frequency`.
+The script saves contact-frequency figures, pairwise heatmaps, CSV tables, and `complete_multi_cutoff_results.pkl` beside the bootstrap results.
