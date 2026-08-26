@@ -1,50 +1,98 @@
 # Distance analysis
 
-- [`calculate_distance.py`](calculate_distance.py) measures the distance between two atom selections in every selected frame.
-- It supports center-of-geometry, center-of-mass, and minimum atom-pair distances.
-- [`plot_distance.py`](plot_distance.py) plots one or more calculation CSV files without fixed system names or paths.
+- [`calc_residue_distance_multiple_traj.py`](calc_residue_distance_multiple_traj.py) automatically discovers `prod*` replicas, aligns each trajectory in VMD, and calculates the configured residue distance.
+- Each trajectory is saved as a pickle file containing frame, time in ns, and distance in Å; a separate log is also written.
+- [`plot_residue_distance_selective_traj.py`](plot_residue_distance_selective_traj.py) retains the original time-series, smoothing, KDE, system pooling, panel plotting, and summary-statistics workflow.
+- The scripts contain dummy paths and three example systems. Replace only the values in their `USER CONFIGURATION` sections.
 
 ## Dependencies
 
 - Python 3.9 or newer
-- MDAnalysis 2.5 or newer
 - NumPy 1.23 or newer
-- Matplotlib 3.7 or newer for plotting
+- Matplotlib 3.7 or newer
+- SciPy 1.10 or newer
+- VMD Python bindings providing `from vmd import molecule, atomsel`
 
-Install all shared dependencies from the repository root with `python -m pip install -r requirements.txt`.
-
-## Calculate distances
-
-Run from the repository root:
+Install the standard Python dependencies from the repository root:
 
 ```bash
-python Distance/calculate_distance.py topol.tpr production.xtc \
-  --selection-a "protein and resid 100" \
-  --selection-b "resname LIG" \
-  --method cog \
-  --pbc \
-  --output distance.csv
+python -m pip install -r requirements.txt
 ```
 
-Available methods are `cog`, `com`, and `minimum`. Center-of-mass calculations require atomic masses. Use `--pbc` only with valid unit-cell dimensions and molecules prepared appropriately for periodic boundaries.
+VMD and its Python bindings must be installed separately.
 
-Use `--start`, `--stop`, and `--step` to select trajectory frames. Multiple trajectory files can be supplied after the topology.
+## Expected directory layout
 
-## Plot distances
+The calculation script keeps the original automatic directory discovery. Its three dummy systems illustrate the expected structure:
 
-Plot one result:
+```text
+/path/to/simulations/
+├── system_1/MD/production/
+│   ├── prod/
+│   │   ├── system_1*.dcd
+│   │   └── analysis/protein_lig/pdb/xyz_with_chains.pdb
+│   └── prod_r1/
+├── system_2/MD/production/
+└── system_3/MD/production/
+```
+
+For each system, edit `folder`, `md_path`, `dcd_name`, integration time step, and trajectory save frequency in `system_definitions`. Add or remove systems using the same dictionary structure.
+
+## Configure the calculation
+
+At the top of [`calc_residue_distance_multiple_traj.py`](calc_residue_distance_multiple_traj.py), set:
+
+```python
+base_dir = "/path/to/simulations"
+output_base_dir = "/path/to/analysis/distance"
+```
+
+Then set the two residue or ligand selections. When `res2_id = None`, the script finds the second residue from `res2_resname` separately in every trajectory.
+
+The example alignment selection is:
+
+```python
+alignment_sel = "protein and name CA"
+```
+
+Replace it with the same structural alignment selection used in the simulations.
+
+## Run the calculation
+
+Run with a Python environment that provides the VMD module:
 
 ```bash
-python Distance/plot_distance.py distance.csv --output distance.png
+python Distance/calc_residue_distance_multiple_traj.py
 ```
 
-Compare several results:
+The output structure is retained from the original workflow:
+
+```text
+/path/to/analysis/distance/<pair_name>/
+├── system_1_<pair_name>_distances.pkl
+├── system_1_prod_r1_<pair_name>_distances.pkl
+└── logs/
+```
+
+## Configure and run plotting
+
+Use the same `base_dir`, `output_base_dir`, residue selections, and ligand selection in [`plot_residue_distance_selective_traj.py`](plot_residue_distance_selective_traj.py). `TRAJECTORY_FILTER` controls which replicas are used, `SYSTEM_MERGE_MAP` optionally pools system labels, and `SYSTEM_COLORS` plus `SYSTEM_LINESTYLES` control plot appearance.
 
 ```bash
-python Distance/plot_distance.py run_1.csv run_2.csv \
-  --labels "Run 1" "Run 2" \
-  --title "Selection distance" \
-  --output distance_comparison.png
+python Distance/plot_residue_distance_selective_traj.py
 ```
 
-The plotting script automatically uses `time_ns`, `time_ps`, or `frame` for the x-axis. Override this with `--x-column` or select another numeric y-column with `--value-column`.
+The plotting script reads every matching `*_distances.pkl` file automatically and creates:
+
+- Smoothed distance-versus-time plots.
+- Separate time-series plots for each system.
+- KDE plots for individual trajectories and pooled systems.
+- Publication-style KDE figures.
+- Two-panel and four-panel example figures.
+- Printed summary statistics and system-grouping checks.
+
+Figures are written below:
+
+```text
+/path/to/analysis/distance/<pair_name>/figures/
+```
