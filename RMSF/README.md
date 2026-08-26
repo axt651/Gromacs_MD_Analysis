@@ -1,52 +1,53 @@
 # RMSF analysis
 
-- [`calculate_rmsf.py`](calculate_rmsf.py) calculates standard per-atom RMSF after alignment.
-- [`calculate_rmsf_bootstrap.py`](calculate_rmsf_bootstrap.py) adds bootstrap standard deviations and percentile confidence intervals.
-- [`plot_rmsf.py`](plot_rmsf.py) compares RMSF profiles and can display bootstrap confidence bands.
+- [`calc_rmsf_multiple_traj.py`](calc_rmsf_multiple_traj.py) calculates TM-aligned RMSF independently for each replica.
+- [`calc_rmsf_bootstrap.py`](calc_rmsf_bootstrap.py) pools selected replicas, samples frames, and reports bootstrap RMSF distributions.
+- [`mda_rmsf.py`](mda_rmsf.py) and [`mda_rmsf_bootstrap.py`](mda_rmsf_bootstrap.py) contain the MDAnalysis calculation functions.
+- [`plot_rmsf.py`](plot_rmsf.py) creates per-system, averaged-comparison, and all-system figures.
 
 ## Dependencies
 
-- Python 3.9 or newer
-- MDAnalysis 2.5 or newer
-- NumPy 1.23 or newer
-- Matplotlib 3.7 or newer for plotting
+- Python 3.9+
+- MDAnalysis, NumPy, and Matplotlib
+- `anal_rawdata.gen_random_picks` for bootstrap sampling; change `BOOTSTRAP_TOOL_DIR` to its location
 
-Install dependencies from the repository root with `python -m pip install -r requirements.txt`.
+Install standard packages with `python -m pip install -r requirements.txt`.
+
+## Input layout
+
+```text
+/path/to/simulations/system_1/MD/production/prod/
+├── system_1*.dcd
+└── analysis/protein_lig/pdb/xyz_with_chains.pdb
+```
+
+Edit `SYSTEM_CONFIG`, trajectory filters, timing values, selections, and output paths before running.
 
 ## Standard RMSF
 
 ```bash
-python RMSF/calculate_rmsf.py topol.tpr production.xtc \
-  --reference reference.pdb \
-  --align-selection "protein and backbone" \
-  --selection "protein and name CA" \
-  --output rmsf.csv
+python RMSF/calc_rmsf_multiple_traj.py \
+  -calc_system system_1 -sim_dir /path/to/simulations -align_type receptor
 ```
 
-This version updates the RMSF statistics frame by frame and does not retain the complete coordinate array in memory.
+This writes `RMSF_system_1_aligned_by_receptor.pkl` below the configured RMSF analysis directory.
 
-## RMSF with bootstrap uncertainty
+## Bootstrap RMSF
 
 ```bash
-python RMSF/calculate_rmsf_bootstrap.py topol.tpr production.xtc \
-  --reference reference.pdb \
-  --align-selection "protein and backbone" \
-  --selection "protein and name CA" \
-  --replicates 1000 \
-  --block-size 50 \
-  --confidence 95 \
-  --seed 2026 \
-  --output rmsf_bootstrap.csv
+python RMSF/calc_rmsf_bootstrap.py \
+  -calc_system system_1 -sim_dir /path/to/simulations \
+  -output_dir /path/to/analysis/rmsf -align_type receptor -skip_ns 200
 ```
 
-`--block-size 1` performs ordinary frame bootstrap sampling. Correlated trajectory frames generally require a block size based on the trajectory output interval and estimated correlation time.
+Set `NREPEAT` and `NSAMPLE` in the script for the desired bootstrap size. Output includes the bootstrap pickle, sampled DCD files, and logs.
 
-## Plot RMSF
+## Plot
+
+Set `analysis_dir`, `TRAJECTORY_SELECTION`, system colors, and comparison groups in `plot_rmsf.py`, then run:
 
 ```bash
-python RMSF/plot_rmsf.py rmsf_bootstrap.csv \
-  --confidence-band \
-  --output rmsf.png
+python RMSF/plot_rmsf.py
 ```
 
-Use `--value-column bootstrap_mean_A` to plot the bootstrap mean or supply multiple input files with matching `--labels` for comparison.
+Figures are written to `<analysis_dir>/selective_traj/`.
